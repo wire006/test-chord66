@@ -12,7 +12,11 @@
 # 使い方:
 #   1) 下の「設定」を自分の環境に合わせて編集
 #   2) このファイルをデスクトップにコピーしてダブルクリック
-#      (初回のみ: 右クリック > 開く で実行を許可)
+#      git で取得したリポジトリからコピーすると、macOS の警告は出ません:
+#        cp ~/test-chord66/tools/ChordEar-Update.command ~/Desktop/
+#      ブラウザでダウンロードして「検証できませんでした」と出た場合は、ターミナルで:
+#        xattr -d com.apple.quarantine ~/Desktop/ChordEar-Update.command
+#        chmod +x ~/Desktop/ChordEar-Update.command
 #
 # 前提: Xcode 15 以降(xcrun devicectl を使用)、git
 #       Xcode > Settings > Accounts に Apple ID を追加済みであること

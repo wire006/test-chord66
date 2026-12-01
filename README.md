@@ -62,15 +62,32 @@
 
 1. Xcode を起動し、「Settings > Accounts」に Apple ID を追加する
 2. iPhone 側でデベロッパモードをオンにし、Mac とケーブルでつないで「このコンピュータを信頼」する
-3. スクリプトをデスクトップに置き、実行できるようにする(ターミナルで実行)
+3. ターミナルでリポジトリを取得し、スクリプトをデスクトップにコピーする
    ```sh
-   chmod +x ~/Desktop/ChordEar-Update.command
+   git clone https://github.com/wire006/test-chord66.git ~/test-chord66
+   cp ~/test-chord66/tools/ChordEar-Update.command ~/Desktop/
    ```
+   git で取得したファイルには「ダウンロード品」の印が付かないため、macOS の警告が出ずに
+   そのままダブルクリックで実行できます(実行権限も付いた状態でコピーされます)。
+   スクリプトを更新したときも、同じ `cp` コマンドでデスクトップのファイルを差し替えてください。
 4. 必要に応じて、スクリプト冒頭の「設定」を編集する
    - `PROJECT_DIR`: ダウンロード先(既定は `~/test-chord66`。無ければ自動で clone)
    - `BRANCH`: 取得するブランチ(既定は `main`)
    - `TEAM_ID` / `BUNDLE_ID`: 空欄なら自動検出
-5. 初回のみ、右クリック >「開く」で実行を許可する。以降はダブルクリックで実行できる
+
+**「Apple は … マルウェアが含まれていないことを検証できませんでした」と表示される場合**
+
+ブラウザなどでダウンロードしたスクリプトには「ダウンロード品」の印(quarantine 属性)が付くため、
+macOS の Gatekeeper に止められます。次のどちらかで実行できるようになります。
+
+- ターミナルで印を外し、実行権限を付ける(おすすめ)
+  ```sh
+  xattr -d com.apple.quarantine ~/Desktop/ChordEar-Update.command
+  chmod +x ~/Desktop/ChordEar-Update.command
+  ```
+- 一度ダブルクリックして警告を閉じたあと、「システム設定 > プライバシーとセキュリティ」の下の方にある
+  「“ChordEar-Update.command”は開いていません」の横の **「このまま開く」** を押す
+  (macOS 15 Sequoia 以降は、右クリック >「開く」では許可できなくなりました)
 
 **動作**
 
