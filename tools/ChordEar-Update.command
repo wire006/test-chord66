@@ -21,7 +21,7 @@ set -o pipefail
 
 # ===== 設定(必要に応じて書き換え)=========================
 REPO_URL="${REPO_URL:-https://github.com/wire006/test-chord66.git}"
-BRANCH="${BRANCH:-claude/music-chord-learning-tool-xjd8ub}"   # main にマージしたら main に変更
+BRANCH="${BRANCH:-main}"                                        # 取得するブランチ
 PROJECT_DIR="${PROJECT_DIR:-$HOME/test-chord66}"               # ダウンロード先(無ければ自動で作成)
 SCHEME="ChordEar"
 CONFIGURATION="${CONFIGURATION:-Debug}"
