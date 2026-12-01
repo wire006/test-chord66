@@ -60,7 +60,7 @@ struct TrainingSettings: Codable, Equatable {
     // 出題範囲
     var qualities: Set<ChordQuality> = [.major, .minor]
     var roots: Set<PitchClass> = [.c]
-    var announce: AnnounceStyle = .qualityOnly
+    var announce: AnnounceStyle = .rootAndQuality
 
     // 鳴らし方
     var repeatCount: Int = 3
