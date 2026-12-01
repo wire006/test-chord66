@@ -117,23 +117,25 @@ struct TrainingSettings: Codable, Equatable {
     }
 }
 
-/// 段階的な練習ステップ。種類の聞き分け → 全キー → ルート当て の順に進む想定。
+/// 段階的な練習ステップ。種類の聞き分け(ルート固定)→ 全キー → ルートも当てる の順に進む想定。
+/// 答えはどのステップでも「ルート+種類」で読み上げる。
 struct Preset: Identifiable {
     let id: String
     let title: String
     let detail: String
     let qualities: Set<ChordQuality>
     let roots: Set<PitchClass>
-    let announce: AnnounceStyle
+
+    static let announce: AnnounceStyle = .rootAndQuality
 
     func apply(to settings: inout TrainingSettings) {
         settings.qualities = qualities
         settings.roots = roots
-        settings.announce = announce
+        settings.announce = Self.announce
     }
 
     func matches(_ settings: TrainingSettings) -> Bool {
-        settings.qualities == qualities && settings.roots == roots && settings.announce == announce
+        settings.qualities == qualities && settings.roots == roots && settings.announce == Self.announce
     }
 
     private static let allRoots = Set(PitchClass.allCases)
@@ -143,21 +145,21 @@ struct Preset: Identifiable {
     static let all: [Preset] = [
         Preset(id: "step1", title: "Step 1: メジャー / マイナー",
                detail: "ルートC固定。明るい・暗いの聞き分け",
-               qualities: [.major, .minor], roots: [.c], announce: .qualityOnly),
+               qualities: [.major, .minor], roots: [.c]),
         Preset(id: "step2", title: "Step 2: 基本の三和音",
                detail: "M / m / dim / aug / sus4(ルートC固定)",
-               qualities: basicTriads, roots: [.c], announce: .qualityOnly),
+               qualities: basicTriads, roots: [.c]),
         Preset(id: "step3", title: "Step 3: 三和音・全キー",
                detail: "ルートがランダムでも種類を聞き分ける",
-               qualities: basicTriads, roots: allRoots, announce: .qualityOnly),
+               qualities: basicTriads, roots: allRoots),
         Preset(id: "step4", title: "Step 4: セブンス・全キー",
                detail: "7 / M7 / m7 / m7♭5 / dim7",
-               qualities: basicSevenths, roots: allRoots, announce: .qualityOnly),
+               qualities: basicSevenths, roots: allRoots),
         Preset(id: "step5", title: "Step 5: ルート当て(M / m)",
-               detail: "全キー。ルート名も読み上げる",
-               qualities: [.major, .minor], roots: allRoots, announce: .rootAndQuality),
+               detail: "全キー。種類は簡単にして、ルートの聞き分けに集中",
+               qualities: [.major, .minor], roots: allRoots),
         Preset(id: "step6", title: "Step 6: ルート当て(三和音+セブンス)",
-               detail: "総仕上げ",
-               qualities: basicTriads.union(basicSevenths), roots: allRoots, announce: .rootAndQuality),
+               detail: "全キー。総仕上げ",
+               qualities: basicTriads.union(basicSevenths), roots: allRoots),
     ]
 }
