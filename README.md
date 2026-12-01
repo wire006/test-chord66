@@ -53,6 +53,33 @@
 > 無料の Apple ID で入れたアプリは **7 日で起動できなくなります**。その場合は再度 Xcode から Run してください。
 > 有料の Apple Developer Program(年額)に登録すると 1 年間有効になり、TestFlight でも配布できます。
 
+### ダブルクリックで更新・再インストール(`tools/ChordEar-Update.command`)
+
+最新版のダウンロード → ビルド → iPhone へのインストール → 起動 までを自動で行うスクリプトです。
+7 日ごとの署名切れの貼り直しにも使えます。
+
+**初回の準備**
+
+1. Xcode を起動し、「Settings > Accounts」に Apple ID を追加する
+2. iPhone 側でデベロッパモードをオンにし、Mac とケーブルでつないで「このコンピュータを信頼」する
+3. スクリプトをデスクトップに置き、実行できるようにする(ターミナルで実行)
+   ```sh
+   chmod +x ~/Desktop/ChordEar-Update.command
+   ```
+4. 必要に応じて、スクリプト冒頭の「設定」を編集する
+   - `PROJECT_DIR`: ダウンロード先(既定は `~/test-chord66`。無ければ自動で clone)
+   - `BRANCH`: 取得するブランチ(main にマージしたら `main` に変更)
+   - `TEAM_ID` / `BUNDLE_ID`: 空欄なら自動検出
+5. 初回のみ、右クリック >「開く」で実行を許可する。以降はダブルクリックで実行できる
+
+**動作**
+
+- 手元の変更(Xcode で Team を設定した場合など)は自動で `git stash` に退避してから最新版を取得します
+- Team ID と Bundle ID は、プロジェクトファイルを書き換えずにビルド時の引数として渡します
+  (自動検出の順: スクリプトの設定 → 手元のプロジェクト設定 → 前回使った値 → キーチェーンの開発証明書)
+- `Bundle ID が使用できない` というエラーが出たら、`BUNDLE_ID` を `com.自分の名前.ChordEar` などに変更してください
+- リポジトリが非公開の場合は、事前に Mac の git で GitHub にログインしておく必要があります
+
 ## 仕組み
 
 ```
@@ -72,6 +99,7 @@ ChordEar/
 ├── Views/                       SwiftUI の画面
 └── Resources/Piano/             ピアノ音源(WAV 15 ファイル / 約 4.6 MB)
 Config/Info.plist                バックグラウンド再生(UIBackgroundModes = audio)
+tools/ChordEar-Update.command    最新版の取得・ビルド・インストールを一括で行うスクリプト
 ```
 
 画面ロック中も確実に鳴らすため、読み上げを `speak()` で直接再生するのではなく、`AVSpeechSynthesizer.write` で
