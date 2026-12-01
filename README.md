@@ -11,6 +11,7 @@
 - イヤホンが外れると自動で一時停止します(電車内で急にスピーカーから鳴らないように)
 - 電話などで中断された場合は、終了後に現在の問題の最初から再開します
 - マナーモード中でも鳴ります(イヤホン使用を想定)
+- 和音は実際のグランドピアノを録音した音源(Salamander Grand Piano)で鳴らします
 
 ## 学習の進め方
 
@@ -33,7 +34,7 @@
 - **ルート**: 12 音から複数選択
 - **読み上げ**: 「種類のみ(minor seven)」/「ルート+種類(D minor seven)」
 - **鳴らし方**: 回数(既定 3 回)、パターン(和音→分散→和音 など)、転回形のランダム化、ベース音の有無、答えの後にもう一度鳴らす
-- **タイミング**: 和音の長さ、和音の間、考える時間、答えの後の間
+- **タイミング**: 和音の長さ、和音と和音の間(0〜3 秒)、考える時間、答えの後の間
 - **問題数**: 10〜100 問または無制限(1 セッションの所要時間の目安を表示)
 - **音声**: 読み上げ速度、和音と声の音量
 
@@ -63,11 +64,13 @@ ChordEar/
 │   ├── QuestionGenerator.swift  ランダム出題(種類を均等に選び、同じコードの連続を避ける)
 │   └── SettingsStore.swift      設定の保存(UserDefaults)
 ├── Audio/
-│   ├── ChordSynth.swift         倍音合成によるピアノ風の音(外部音源なし)
+│   ├── ChordSynth.swift         和音の生成(ピアノ音源。読み込めない場合は倍音合成で代用)
+│   ├── PianoSampleBank.swift    ピアノ音源の読み込みと音程合わせ
 │   ├── SpeechRenderer.swift     AVSpeechSynthesizer の音声を PCM として取り出す
 │   ├── QuestionRenderer.swift   1 問分の音声(和音×3+考える時間 / 読み上げ+間)を生成
 │   └── TrainingEngine.swift     先読み再生・ロック画面操作・中断処理
-└── Views/                       SwiftUI の画面
+├── Views/                       SwiftUI の画面
+└── Resources/Piano/             ピアノ音源(WAV 15 ファイル / 約 4.6 MB)
 Config/Info.plist                バックグラウンド再生(UIBackgroundModes = audio)
 ```
 
@@ -75,9 +78,19 @@ Config/Info.plist                バックグラウンド再生(UIBackgroundMode
 **音声データとして取り出し、和音と一緒に 1 本の AVAudioEngine のタイムラインに並べて**再生しています。
 次の 1 問を常に先読みしてキューに積むため、問題の間で途切れることもありません。
 
+### ピアノ音源
+
+[Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(Yamaha C5)のうち、
+C2〜F♯5 の短 3 度ごとの 15 音を使っています。モノラル化・冒頭の無音除去・3.6 秒への切り詰めを行っています。
+間の音は、最も近いサンプルの再生速度を変えて(最大 ±1 半音)作っています。
+
+## クレジット
+
+- ピアノ音源: **Salamander Grand Piano** © Alexander Holm — [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+  (Tone.js 配布版を加工して使用)
+
 ## 今後の拡張案
 
-- 実際のピアノ音源(SoundFont)への差し替え
 - 苦手なコードを多めに出題する
 - コード進行(II–V–I など)の聞き取りモード
 - 自分の声で録音したコード名を使う

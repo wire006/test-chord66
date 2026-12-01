@@ -173,7 +173,7 @@ struct TimingSection: View {
     var body: some View {
         Section {
             SliderRow(title: "和音の長さ", value: $store.settings.chordDuration, range: 0.8...3.0, step: 0.1, format: seconds)
-            SliderRow(title: "和音と和音の間", value: $store.settings.gapBetweenRepeats, range: 0.1...1.5, step: 0.1, format: seconds)
+            SliderRow(title: "和音と和音の間", value: $store.settings.gapBetweenRepeats, range: 0.0...3.0, step: 0.1, format: seconds)
             SliderRow(title: "考える時間", value: $store.settings.thinkTime, range: 0.5...6.0, step: 0.5, format: seconds)
             SliderRow(title: "答えの後の間", value: $store.settings.gapAfterAnswer, range: 0.5...5.0, step: 0.5, format: seconds)
             Picker("問題数", selection: $store.settings.questionCount) {
@@ -184,7 +184,7 @@ struct TimingSection: View {
         } header: {
             Text("タイミング・問題数")
         } footer: {
-            Text("1問あたり 約\(Int(store.settings.estimatedSecondsPerQuestion.rounded()))秒")
+            Text("「和音と和音の間」は、同じ和音を繰り返すときの無音の長さです。1問あたり 約\(Int(store.settings.estimatedSecondsPerQuestion.rounded()))秒")
         }
     }
 
@@ -214,6 +214,25 @@ struct VoiceSection: View {
 
     private func percent(_ value: Double) -> String {
         "\(Int((value * 100).rounded()))%"
+    }
+}
+
+// MARK: - クレジット
+
+struct CreditSection: View {
+    var body: some View {
+        Section("クレジット") {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("ピアノ音源: Salamander Grand Piano")
+                Text("© Alexander Holm / CC BY 3.0")
+                    .foregroundStyle(.secondary)
+                Text("短3度ごとのサンプルをモノラル化・短く加工して使用")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.footnote)
+            Link("ライセンス(CC BY 3.0)", destination: URL(string: "https://creativecommons.org/licenses/by/3.0/")!)
+                .font(.footnote)
+        }
     }
 }
 

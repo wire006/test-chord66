@@ -55,6 +55,8 @@ final class TrainingEngine: ObservableObject {
         engine.connect(player, to: engine.mainMixerNode, format: renderer.format)
         observeSessionEvents()
         setUpRemoteCommands()
+        // ピアノ音源を先に読み込んでおき、最初の問題がすぐ鳴るようにする
+        Task.detached(priority: .utility) { _ = PianoSampleBank.shared }
     }
 
     // MARK: - 操作

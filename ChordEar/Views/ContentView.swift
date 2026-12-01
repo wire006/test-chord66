@@ -19,6 +19,8 @@ struct ContentView: View {
                     VoiceSection()
                 }
                 .disabled(engine.isActive)
+
+                CreditSection()
             }
             .navigationTitle("コード耳トレ")
         }
