@@ -73,6 +73,9 @@ struct TrainingSettings: Codable, Equatable {
     // 音程モード
     var intervals: Set<IntervalKind> = [.majorThird, .perfectFifth, .octave]
     var intervalDirections: Set<IntervalDirection> = [.ascending]
+    /// 最初に鳴らす音を固定するか(上行・同時は低い音、下行は高い音が固定される)。
+    var intervalFixFirstNote: Bool = false
+    var intervalFirstNote: PitchClass = .c
 
     // 階名モード
     var scaleDegrees: Set<ScaleDegree> = [.one, .three, .five]
@@ -145,6 +148,8 @@ struct TrainingSettings: Codable, Equatable {
         announce = try c.decodeIfPresent(AnnounceStyle.self, forKey: .announce) ?? d.announce
         intervals = try c.decodeIfPresent(Set<IntervalKind>.self, forKey: .intervals) ?? d.intervals
         intervalDirections = try c.decodeIfPresent(Set<IntervalDirection>.self, forKey: .intervalDirections) ?? d.intervalDirections
+        intervalFixFirstNote = try c.decodeIfPresent(Bool.self, forKey: .intervalFixFirstNote) ?? d.intervalFixFirstNote
+        intervalFirstNote = try c.decodeIfPresent(PitchClass.self, forKey: .intervalFirstNote) ?? d.intervalFirstNote
         scaleDegrees = try c.decodeIfPresent(Set<ScaleDegree>.self, forKey: .scaleDegrees) ?? d.scaleDegrees
         diatonicDegrees = try c.decodeIfPresent(Set<ScaleDegree>.self, forKey: .diatonicDegrees) ?? d.diatonicDegrees
         diatonicSevenths = try c.decodeIfPresent(Bool.self, forKey: .diatonicSevenths) ?? d.diatonicSevenths

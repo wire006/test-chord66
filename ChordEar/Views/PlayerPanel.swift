@@ -74,6 +74,9 @@ struct PlayerPanel: View {
             let intervals = s.intervals.sorted().map(\.symbol).joined(separator: " / ")
             let directions = s.intervalDirections.sorted().map(\.label).joined(separator: "・")
             text += "音程: \(intervals)\n鳴らし方: \(directions)"
+            if s.intervalFixFirstNote {
+                text += "\n最初の音: \(s.intervalFirstNote.symbol)(固定)"
+            }
         case .scaleDegree:
             let degrees = s.scaleDegrees.sorted().map { "\($0.rawValue)" }.joined(separator: " / ")
             text += "音: \(degrees)(キーは毎問変化)"

@@ -208,6 +208,20 @@ struct IntervalSection: View {
         } footer: {
             Text("上行: 低い音→高い音 / 下行: 高い音→低い音 / 同時: 2音を一緒に鳴らす。複数選ぶと毎問ランダムになります。")
         }
+        Section {
+            Toggle("最初の音を固定する", isOn: $store.settings.intervalFixFirstNote)
+            if store.settings.intervalFixFirstNote {
+                Picker("最初の音", selection: $store.settings.intervalFirstNote) {
+                    ForEach(PitchClass.allCases) { pitchClass in
+                        Text(pitchClass.symbol).tag(pitchClass)
+                    }
+                }
+            }
+        } header: {
+            Text("最初の音")
+        } footer: {
+            Text("固定すると、いつも同じ音を基準に2つ目の音を聞き取る練習になります。オフのときは毎問ランダムです。同時に鳴らす場合は低い音を固定します。")
+        }
     }
 }
 

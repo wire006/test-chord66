@@ -94,7 +94,19 @@ struct QuestionGenerator {
     private func makeInterval<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
         let kind = settings.intervals.sorted().randomElement(using: &rng)!
         let direction = settings.intervalDirections.sorted().randomElement(using: &rng)!
-        let low = Int.random(in: 50...(74 - kind.semitones), using: &rng)  // D3〜D5 に収める
+        let low: Int
+        if settings.intervalFixFirstNote {
+            let pitchClass = settings.intervalFirstNote.rawValue
+            if direction == .descending {
+                // 下行は最初に鳴る高い音を固定(D4〜C♯5)
+                low = 62 + (pitchClass - 2 + 12) % 12 - kind.semitones
+            } else {
+                // 上行・同時は低い音を固定(G3〜F♯4)
+                low = 55 + (pitchClass - 7 + 12) % 12
+            }
+        } else {
+            low = Int.random(in: 50...(74 - kind.semitones), using: &rng)  // D3〜D5 に収める
+        }
         let high = low + kind.semitones
 
         let lowName = PitchClass(rawValue: low % 12)!.symbol
