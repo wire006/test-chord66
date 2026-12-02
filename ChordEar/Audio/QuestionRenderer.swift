@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// 1 問ぶんの音声。
-/// partA = 和音 × 3 + 考える時間、partB = 答えの読み上げ + 次の問題までの間。
+/// partA = (キーを示す和音進行)+ 問題の音 × 3 + 考える時間、partB = 答えの読み上げ + 次の問題までの間。
 /// 2 つに分けておくと、partA の再生完了 = 「答えを言い始めた」タイミングとして画面表示に使える。
 struct RenderedQuestion {
     let question: Question
@@ -21,8 +21,7 @@ final class QuestionRenderer {
     }
 
     func render(_ question: Question, settings: TrainingSettings) async -> RenderedQuestion? {
-        let text = question.chord.spokenText(includeRoot: settings.announce == .rootAndQuality)
-        let voice = await speech.samples(for: text, rate: settings.speechRate)
+        let voice = await speech.samples(for: question.answer.spoken, rate: settings.speechRate)
         let sampleRate = self.sampleRate
 
         let (a, b) = await Task.detached(priority: .userInitiated) {
@@ -34,14 +33,14 @@ final class QuestionRenderer {
     }
 
     private static func compose(question: Question, settings: TrainingSettings, voice: [Float], sampleRate: Double) -> ([Float], [Float]) {
-        let notes = Voicing.midiNotes(for: question.chord, inversion: question.inversion, includeBass: settings.includeBass)
         let chordGain = Float(settings.chordVolume)
         let voiceGain = Float(settings.voiceVolume)
+        let contextGain = chordGain * 0.85  // キーを示す和音は問題の音より少し控えめに
 
         var cache: [StrikeStyle: [Float]] = [:]
-        func chord(_ style: StrikeStyle) -> [Float] {
+        func target(_ style: StrikeStyle) -> [Float] {
             if let cached = cache[style] { return cached }
-            let rendered = ChordSynth.render(midiNotes: notes, style: style, duration: settings.chordDuration, sampleRate: sampleRate)
+            let rendered = ChordSynth.render(midiNotes: question.notes, style: style, duration: settings.chordDuration, sampleRate: sampleRate)
                 .map { $0 * chordGain }
             cache[style] = rendered
             return rendered
@@ -51,17 +50,24 @@ final class QuestionRenderer {
         }
 
         var partA: [Float] = []
-        let repeats = max(settings.repeatCount, 1)
-        for i in 0..<repeats {
-            partA += chord(settings.pattern.style(at: i, of: repeats))
-            if i < repeats - 1 { partA += silence(settings.gapBetweenRepeats) }
+        if !question.context.isEmpty {
+            for chordNotes in question.context {
+                partA += ChordSynth.render(midiNotes: chordNotes, style: .block,
+                                           duration: TrainingSettings.contextChordDuration, sampleRate: sampleRate)
+                    .map { $0 * contextGain }
+            }
+            partA += silence(TrainingSettings.contextGap)
+        }
+        for (i, style) in question.strikes.enumerated() {
+            partA += target(style)
+            if i < question.strikes.count - 1 { partA += silence(settings.gapBetweenRepeats) }
         }
         partA += silence(settings.thinkTime)
 
         var partB: [Float] = voice.map { $0 * voiceGain }
         if settings.replayAfterAnswer {
             partB += silence(0.3)
-            partB += chord(.block)
+            partB += target(question.strikes.last ?? .block)
         }
         partB += silence(settings.gapAfterAnswer)
         if partB.isEmpty { partB = silence(0.1) }

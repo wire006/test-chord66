@@ -356,11 +356,12 @@ final class TrainingEngine: ObservableObject {
         var title = "準備中…"
         if let question = currentQuestion {
             let progress = totalCount.map { "第\(question.number)問 / \($0)" } ?? "第\(question.number)問"
-            title = answerRevealed ? "\(progress)  \(question.chord.symbol)" : progress
+            let answer = question.answer
+            title = answerRevealed ? "\(progress)  \(answer.title)(\(answer.detail))" : progress
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: title,
-            MPMediaItemPropertyArtist: "コード耳トレ",
+            MPMediaItemPropertyArtist: "コード耳トレ・\(settings.mode.label)",
             MPNowPlayingInfoPropertyPlaybackRate: state == .playing ? 1.0 : 0.0,
         ]
     }

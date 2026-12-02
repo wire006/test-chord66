@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    @EnvironmentObject private var store: SettingsStore
     @EnvironmentObject private var engine: TrainingEngine
 
     var body: some View {
@@ -10,10 +11,20 @@ struct ContentView: View {
                     PlayerPanel()
                 }
                 Group {
+                    ModeSection()
                     PresetSection()
-                    QualitySections()
-                    RootSection()
-                    AnnounceSection()
+                    switch store.settings.mode {
+                    case .chordQuality:
+                        QualitySections()
+                        RootSection()
+                        AnnounceSection()
+                    case .interval:
+                        IntervalSection()
+                    case .scaleDegree:
+                        ScaleDegreeSection()
+                    case .diatonicChord:
+                        DiatonicSection()
+                    }
                     PlaybackSection()
                     TimingSection()
                     VoiceSection()

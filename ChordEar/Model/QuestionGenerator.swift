@@ -1,26 +1,38 @@
 import Foundation
 
+/// 答え。読み上げと画面表示に使う。
+struct Answer {
+    /// 読み上げテキスト(英語)。例: "D minor seven", "five", "perfect fifth"
+    let spoken: String
+    /// 大きく表示する答え。例: "Dm7", "V", "5", "完全5度"
+    let title: String
+    /// 補足。例: "マイナーセブンス", "キーC: G", "P5・上行(C→G)"
+    let detail: String
+}
+
 struct Question: Identifiable {
     let id = UUID()
     /// 1 始まりの問題番号。
     let number: Int
-    let chord: Chord
-    /// 上声部の転回数(1 問の中では 3 回とも同じ響きにする)。
-    let inversion: Int
+    /// 問題の前に 1 回だけ鳴らす和音の列(キーを示す I–IV–V–I)。不要なら空。
+    let context: [[Int]]
+    /// 問題として鳴らす音(MIDI ノート番号)。
+    let notes: [Int]
+    /// 各回の鳴らし方(要素数 = 鳴らす回数)。
+    let strikes: [StrikeStyle]
+    let answer: Answer
+    /// 同じ問題が連続しないよう比べるためのキー。
+    let identity: String
 }
 
-/// 選択されたコードからランダムに出題する。
-/// 種類の聞き分けを優先するため、まず「種類」を均等に選び、次に「ルート」を選ぶ。
+/// 選択された範囲からランダムに出題する。
 struct QuestionGenerator {
-    private let qualities: [ChordQuality]
-    private let roots: [PitchClass]
-    private let randomInversion: Bool
-    private var last: Chord?
+    private let settings: TrainingSettings
+    private var lastIdentity: String?
+    private var lastKey: PitchClass?
 
     init(settings: TrainingSettings) {
-        qualities = settings.qualities.sorted()
-        roots = settings.roots.sorted()
-        randomInversion = settings.randomInversion
+        self.settings = settings
     }
 
     mutating func next(number: Int) -> Question {
@@ -29,25 +41,128 @@ struct QuestionGenerator {
     }
 
     mutating func next<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
-        precondition(!qualities.isEmpty && !roots.isEmpty, "出題するコードが選択されていません")
-
-        let combinations = qualities.count * roots.count
-        var chord = randomChord(using: &rng)
-        // 同じコードが連続しないようにする(組み合わせが 1 つしか無い場合を除く)
+        var question = make(number: number, using: &rng)
+        // 同じ問題が連続しないようにする(選択肢が 1 つしか無い場合を除く)
         var attempts = 0
-        while combinations > 1, chord == last, attempts < 20 {
-            chord = randomChord(using: &rng)
+        while variety > 1, question.identity == lastIdentity, attempts < 20 {
+            question = make(number: number, using: &rng)
             attempts += 1
         }
-        last = chord
-
-        let inversion = randomInversion
-            ? Int.random(in: 0..<Voicing.inversionChoices(for: chord.quality), using: &rng)
-            : 0
-        return Question(number: number, chord: chord, inversion: inversion)
+        lastIdentity = question.identity
+        return question
     }
 
-    private func randomChord<R: RandomNumberGenerator>(using rng: inout R) -> Chord {
-        Chord(root: roots.randomElement(using: &rng)!, quality: qualities.randomElement(using: &rng)!)
+    /// 出題の選択肢の数。
+    private var variety: Int {
+        switch settings.mode {
+        case .chordQuality: return settings.qualities.count * settings.roots.count
+        case .interval: return settings.intervals.count * settings.intervalDirections.count
+        case .scaleDegree: return settings.scaleDegrees.count
+        case .diatonicChord: return settings.diatonicDegrees.count
+        }
+    }
+
+    private var repeats: Int { max(settings.repeatCount, 1) }
+
+    private mutating func make<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
+        switch settings.mode {
+        case .chordQuality: return makeChord(number: number, using: &rng)
+        case .interval: return makeInterval(number: number, using: &rng)
+        case .scaleDegree: return makeScaleDegree(number: number, using: &rng)
+        case .diatonicChord: return makeDiatonicChord(number: number, using: &rng)
+        }
+    }
+
+    // MARK: - コード
+
+    /// 種類の聞き分けを優先するため、まず「種類」を均等に選び、次に「ルート」を選ぶ。
+    private func makeChord<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
+        let quality = settings.qualities.sorted().randomElement(using: &rng)!
+        let root = settings.roots.sorted().randomElement(using: &rng)!
+        let chord = Chord(root: root, quality: quality)
+        let answer = Answer(
+            spoken: chord.spokenText(includeRoot: settings.announce == .rootAndQuality),
+            title: chord.symbol,
+            detail: quality.japaneseName
+        )
+        return Question(number: number, context: [], notes: voicing(for: chord, using: &rng),
+                        strikes: patternStrikes, answer: answer, identity: chord.symbol)
+    }
+
+    // MARK: - A: 音程
+
+    private func makeInterval<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
+        let kind = settings.intervals.sorted().randomElement(using: &rng)!
+        let direction = settings.intervalDirections.sorted().randomElement(using: &rng)!
+        let low = Int.random(in: 50...(74 - kind.semitones), using: &rng)  // D3〜D5 に収める
+        let high = low + kind.semitones
+
+        let lowName = PitchClass(rawValue: low % 12)!.symbol
+        let highName = PitchClass(rawValue: high % 12)!.symbol
+        let motion = direction == .descending ? "\(highName)→\(lowName)" : "\(lowName)→\(highName)"
+        let answer = Answer(
+            spoken: kind.spoken,
+            title: kind.japaneseName,
+            detail: "\(kind.symbol)・\(direction.label)(\(direction == .harmonic ? "\(lowName)+\(highName)" : motion))"
+        )
+        return Question(number: number, context: [], notes: [low, high],
+                        strikes: Array(repeating: direction.strike, count: repeats),
+                        answer: answer, identity: "\(kind.rawValue)-\(direction.rawValue)")
+    }
+
+    // MARK: - B: 階名
+
+    private mutating func makeScaleDegree<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
+        let key = randomKey(using: &rng)
+        let degree = settings.scaleDegrees.sorted().randomElement(using: &rng)!
+        let note = key.tonicMidi + degree.semitones
+        let answer = Answer(
+            spoken: degree.spokenNumber,
+            title: "\(degree.rawValue)",
+            detail: "\(degree.solfege)(キー\(key.name): \(key.noteName(of: degree)))"
+        )
+        return Question(number: number, context: key.cadence, notes: [note],
+                        strikes: Array(repeating: .block, count: repeats),
+                        answer: answer, identity: "\(degree.rawValue)")
+    }
+
+    // MARK: - C: ディグリー
+
+    private mutating func makeDiatonicChord<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
+        let key = randomKey(using: &rng)
+        let degree = settings.diatonicDegrees.sorted().randomElement(using: &rng)!
+        let quality = degree.diatonicQuality(seventh: settings.diatonicSevenths)
+        let chord = Chord(root: key.pitchClass(of: degree), quality: quality)
+
+        // 例: "one", "two minor", "five seven", "seven minor seven flat five"
+        let spoken = quality == .major ? degree.spokenNumber : "\(degree.spokenNumber) \(quality.spoken)"
+        let answer = Answer(
+            spoken: spoken,
+            title: degree.roman + quality.symbol,
+            detail: "キー\(key.name): \(key.noteName(of: degree))\(quality.symbol)"
+        )
+        return Question(number: number, context: key.cadence, notes: voicing(for: chord, using: &rng),
+                        strikes: patternStrikes, answer: answer, identity: degree.roman)
+    }
+
+    // MARK: - 共通
+
+    /// 毎問キーを変える(直前と同じキーは避ける)。
+    private mutating func randomKey<R: RandomNumberGenerator>(using rng: inout R) -> MajorKey {
+        let candidates = PitchClass.allCases.filter { $0 != lastKey }
+        let tonic = candidates.randomElement(using: &rng)!
+        lastKey = tonic
+        return MajorKey(tonic: tonic)
+    }
+
+    private func voicing<R: RandomNumberGenerator>(for chord: Chord, using rng: inout R) -> [Int] {
+        let inversion = settings.randomInversion
+            ? Int.random(in: 0..<Voicing.inversionChoices(for: chord.quality), using: &rng)
+            : 0
+        return Voicing.midiNotes(for: chord, inversion: inversion, includeBass: settings.includeBass)
+    }
+
+    private var patternStrikes: [StrikeStyle] {
+        (0..<repeats).map { settings.pattern.style(at: $0, of: repeats) }
     }
 }
