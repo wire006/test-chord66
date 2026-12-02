@@ -1,5 +1,41 @@
 import SwiftUI
 
+extension SettingsStore {
+    /// 集合型の設定に、ある値が含まれるかを切り替える Binding。
+    func membership<T: Hashable>(_ keyPath: WritableKeyPath<TrainingSettings, Set<T>>, _ value: T) -> Binding<Bool> {
+        Binding {
+            self.settings[keyPath: keyPath].contains(value)
+        } set: { isOn in
+            if isOn {
+                self.settings[keyPath: keyPath].insert(value)
+            } else {
+                self.settings[keyPath: keyPath].remove(value)
+            }
+        }
+    }
+}
+
+// MARK: - モード
+
+struct ModeSection: View {
+    @EnvironmentObject private var store: SettingsStore
+
+    var body: some View {
+        Section {
+            Picker("モード", selection: $store.settings.mode) {
+                ForEach(TrainingMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("練習モード")
+        } footer: {
+            Text(store.settings.mode.explanation)
+        }
+    }
+}
+
 // MARK: - プリセット
 
 struct PresetSection: View {
@@ -7,7 +43,7 @@ struct PresetSection: View {
 
     var body: some View {
         Section {
-            ForEach(Preset.all) { preset in
+            ForEach(Preset.presets(for: store.settings.mode)) { preset in
                 Button {
                     preset.apply(to: &store.settings)
                 } label: {
@@ -30,7 +66,7 @@ struct PresetSection: View {
         } header: {
             Text("練習ステップ")
         } footer: {
-            Text("種類の聞き分けから始めて、慣れたらルート当てに進みます。下の項目で自由に組み合わせることもできます。")
+            Text("上から順に進めるのがおすすめです。下の項目で自由に組み合わせることもできます。")
         }
     }
 }
@@ -143,6 +179,94 @@ struct AnnounceSection: View {
     }
 }
 
+// MARK: - A: 音程
+
+struct IntervalSection: View {
+    @EnvironmentObject private var store: SettingsStore
+
+    var body: some View {
+        Section("出題する音程") {
+            ForEach(IntervalKind.allCases) { kind in
+                Toggle(isOn: store.membership(\.intervals, kind)) {
+                    HStack(spacing: 12) {
+                        Text(kind.symbol)
+                            .font(.body.monospaced().weight(.semibold))
+                            .frame(minWidth: 40, alignment: .leading)
+                        Text(kind.japaneseName)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        Section {
+            ForEach(IntervalDirection.allCases) { direction in
+                Toggle(direction.label, isOn: store.membership(\.intervalDirections, direction))
+            }
+        } header: {
+            Text("音程の鳴らし方")
+        } footer: {
+            Text("上行: 低い音→高い音 / 下行: 高い音→低い音 / 同時: 2音を一緒に鳴らす。複数選ぶと毎問ランダムになります。")
+        }
+    }
+}
+
+// MARK: - B: 階名
+
+struct ScaleDegreeSection: View {
+    @EnvironmentObject private var store: SettingsStore
+
+    var body: some View {
+        Section {
+            ForEach(ScaleDegree.allCases) { degree in
+                Toggle(isOn: store.membership(\.scaleDegrees, degree)) {
+                    HStack(spacing: 12) {
+                        Text("\(degree.rawValue)")
+                            .font(.body.monospaced().weight(.semibold))
+                            .frame(minWidth: 24, alignment: .leading)
+                        Text(degree.solfege)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("出題する音(長調)")
+        } footer: {
+            Text("答えは “one” 〜 “seven” で読み上げます。")
+        }
+    }
+}
+
+// MARK: - C: ディグリー
+
+struct DiatonicSection: View {
+    @EnvironmentObject private var store: SettingsStore
+
+    var body: some View {
+        Section {
+            ForEach(ScaleDegree.allCases) { degree in
+                let quality = degree.diatonicQuality(seventh: store.settings.diatonicSevenths)
+                Toggle(isOn: store.membership(\.diatonicDegrees, degree)) {
+                    HStack(spacing: 12) {
+                        Text(degree.roman + quality.symbol)
+                            .font(.body.monospaced().weight(.semibold))
+                            .frame(minWidth: 88, alignment: .leading)
+                        Text("キーCなら " + MajorKey(tonic: .c).noteName(of: degree) + quality.symbol)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Toggle("四和音(セブンス)にする", isOn: $store.settings.diatonicSevenths)
+        } header: {
+            Text("出題する和音(長調)")
+        } footer: {
+            Text("答えは “four”、“two minor”、“five seven” のように読み上げます。")
+        }
+    }
+}
+
 // MARK: - 鳴らし方
 
 struct PlaybackSection: View {
@@ -151,13 +275,15 @@ struct PlaybackSection: View {
     var body: some View {
         Section("鳴らし方") {
             Stepper("鳴らす回数: \(store.settings.repeatCount)回", value: $store.settings.repeatCount, in: 1...5)
-            Picker("パターン", selection: $store.settings.pattern) {
-                ForEach(PlayPattern.allCases) { pattern in
-                    Text(pattern.label).tag(pattern)
+            if store.settings.usesChordVoicing {
+                Picker("パターン", selection: $store.settings.pattern) {
+                    ForEach(PlayPattern.allCases) { pattern in
+                        Text(pattern.label).tag(pattern)
+                    }
                 }
+                Toggle("転回形をランダムにする", isOn: $store.settings.randomInversion)
+                Toggle("ルートをベースで鳴らす", isOn: $store.settings.includeBass)
             }
-            Toggle("転回形をランダムにする", isOn: $store.settings.randomInversion)
-            Toggle("ルートをベースで鳴らす", isOn: $store.settings.includeBass)
             Toggle("答えの後にもう一度鳴らす", isOn: $store.settings.replayAfterAnswer)
         }
     }
@@ -172,8 +298,8 @@ struct TimingSection: View {
 
     var body: some View {
         Section {
-            SliderRow(title: "和音の長さ", value: $store.settings.chordDuration, range: 0.8...3.0, step: 0.1, format: seconds)
-            SliderRow(title: "和音と和音の間", value: $store.settings.gapBetweenRepeats, range: 0.0...3.0, step: 0.1, format: seconds)
+            SliderRow(title: "\(unit)の長さ", value: $store.settings.chordDuration, range: 0.8...3.0, step: 0.1, format: seconds)
+            SliderRow(title: gapTitle, value: $store.settings.gapBetweenRepeats, range: 0.0...3.0, step: 0.1, format: seconds)
             SliderRow(title: "考える時間", value: $store.settings.thinkTime, range: 0.5...6.0, step: 0.5, format: seconds)
             SliderRow(title: "答えの後の間", value: $store.settings.gapAfterAnswer, range: 0.5...5.0, step: 0.5, format: seconds)
             Picker("問題数", selection: $store.settings.questionCount) {
@@ -184,9 +310,13 @@ struct TimingSection: View {
         } header: {
             Text("タイミング・問題数")
         } footer: {
-            Text("「和音と和音の間」は、同じ和音を繰り返すときの無音の長さです。1問あたり 約\(Int(store.settings.estimatedSecondsPerQuestion.rounded()))秒")
+            Text("「\(gapTitle)」は、同じ\(unit)を繰り返すときの無音の長さです。1問あたり 約\(Int(store.settings.estimatedSecondsPerQuestion.rounded()))秒")
         }
     }
+
+    /// 和音を鳴らすモードは「和音」、それ以外は「音」と表示する。
+    private var unit: String { store.settings.usesChordVoicing ? "和音" : "音" }
+    private var gapTitle: String { store.settings.usesChordVoicing ? "和音と和音の間" : "繰り返しの間" }
 
     private func seconds(_ value: Double) -> String {
         String(format: "%.1f秒", value)

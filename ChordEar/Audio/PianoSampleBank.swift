@@ -62,11 +62,14 @@ final class PianoSampleBank {
     }
 
     /// 1 音を output の start 位置から length サンプル分、加算で書き込む。
-    func addNote(_ midiNote: Int, gain: Float, into output: UnsafeMutableBufferPointer<Float>, start: Int, length: Int, outputSampleRate: Double) {
+    /// fadeOutLength > 0 のときは、最後のそのサンプル数で音を消す(鍵盤から指を離した状態)。
+    func addNote(_ midiNote: Int, gain: Float, into output: UnsafeMutableBufferPointer<Float>, start: Int, length: Int, outputSampleRate: Double, fadeOutLength: Int = 0) {
         let sample = nearestSample(to: midiNote)
         let pitchRatio = pow(2.0, Double(midiNote - sample.midiNote) / 12.0)
         let step = pitchRatio * sample.sampleRate / outputSampleRate
         let count = sample.data.count
+
+        let fadeStart = length - min(fadeOutLength, length)
 
         sample.data.withUnsafeBufferPointer { source in
             var position = 0.0
@@ -74,7 +77,10 @@ final class PianoSampleBank {
                 let index = Int(position)
                 if index + 1 >= count { break }
                 let fraction = Float(position - Double(index))
-                let value = source[index] + (source[index + 1] - source[index]) * fraction
+                var value = source[index] + (source[index + 1] - source[index]) * fraction
+                if n >= fadeStart {
+                    value *= Float(length - n) / Float(length - fadeStart)
+                }
                 output[start + n] += value * gain
                 position += step
             }

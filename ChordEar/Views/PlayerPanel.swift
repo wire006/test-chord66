@@ -51,8 +51,8 @@ struct PlayerPanel: View {
             .controlSize(.large)
             .disabled(!store.settings.isValid)
 
-            if !store.settings.isValid {
-                Text("コードの種類とルートを1つ以上選んでください")
+            if let message = store.settings.validationMessage {
+                Text(message)
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
@@ -61,12 +61,29 @@ struct PlayerPanel: View {
 
     private var summary: String {
         let s = store.settings
-        let qualities = s.qualities.sorted().map { "C" + $0.symbol }.joined(separator: " / ")
-        let roots = s.roots.count == PitchClass.allCases.count
-            ? "全12キー"
-            : s.roots.sorted().map(\.symbol).joined(separator: ", ")
         let count = s.questionCount > 0 ? "\(s.questionCount)問" : "無制限"
-        var text = "種類: \(qualities)\nルート: \(roots)\n読み上げ: \(s.announce.label) ・ \(count)"
+        var text = "モード: \(s.mode.label)\n"
+        switch s.mode {
+        case .chordQuality:
+            let qualities = s.qualities.sorted().map { "C" + $0.symbol }.joined(separator: " / ")
+            let roots = s.roots.count == PitchClass.allCases.count
+                ? "全12キー"
+                : s.roots.sorted().map(\.symbol).joined(separator: ", ")
+            text += "種類: \(qualities)\nルート: \(roots)\n読み上げ: \(s.announce.label)"
+        case .interval:
+            let intervals = s.intervals.sorted().map(\.symbol).joined(separator: " / ")
+            let directions = s.intervalDirections.sorted().map(\.label).joined(separator: "・")
+            text += "音程: \(intervals)\n鳴らし方: \(directions)"
+        case .scaleDegree:
+            let degrees = s.scaleDegrees.sorted().map { "\($0.rawValue)" }.joined(separator: " / ")
+            text += "音: \(degrees)(キーは毎問変化)"
+        case .diatonicChord:
+            let degrees = s.diatonicDegrees.sorted()
+                .map { $0.roman + $0.diatonicQuality(seventh: s.diatonicSevenths).symbol }
+                .joined(separator: " / ")
+            text += "和音: \(degrees)(キーは毎問変化)"
+        }
+        text += "\n\(count)"
         if s.questionCount > 0 {
             let minutes = s.estimatedSecondsPerQuestion * Double(s.questionCount) / 60
             text += "(約\(Int(minutes.rounded(.up)))分)"
@@ -84,9 +101,11 @@ struct PlayerPanel: View {
 
             VStack(spacing: 4) {
                 if let question = engine.currentQuestion, engine.answerRevealed {
-                    Text(question.chord.symbol)
+                    Text(question.answer.title)
                         .font(.system(size: 60, weight: .bold, design: .rounded))
-                    Text(question.chord.quality.japaneseName)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                    Text(question.answer.detail)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else {
