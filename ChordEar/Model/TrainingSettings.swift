@@ -62,6 +62,8 @@ struct TrainingSettings: Codable, Equatable {
     /// キーを示す和音進行の 1 和音の長さと、その後の間(秒)。
     static let contextChordDuration = 0.75
     static let contextGap = 0.8
+    /// コード進行モードでキーを示す主和音の長さ(秒)。
+    static let tonicChordDuration = 1.5
 
     var mode: TrainingMode = .chordQuality
 
@@ -83,6 +85,17 @@ struct TrainingSettings: Codable, Equatable {
     // ディグリーモード
     var diatonicDegrees: Set<ScaleDegree> = [.one, .four, .five]
     var diatonicSevenths: Bool = false
+
+    // コード進行モード
+    var progressionSource: ProgressionSource = .curated
+    var progressions: Set<String> = ["threeChords", "axis", "komuro", "fifties"]
+    var progressionRandomDegrees: Set<ScaleDegree> = [.one, .four, .five, .six]
+    var progressionRandomSevenths: Bool = false
+    var progressionRandomLength: Int = 4
+    var progressionChordDuration: Double = 1.0
+    var progressionRepeatCount: Int = 2
+    /// 答えの後に、和音に合わせて度数を読み上げながらもう一度鳴らす。
+    var progressionAnswerReplay: Bool = true
 
     // 鳴らし方
     var repeatCount: Int = 3
@@ -118,6 +131,24 @@ struct TrainingSettings: Codable, Equatable {
             return scaleDegrees.isEmpty ? "出題する音を1つ以上選んでください" : nil
         case .diatonicChord:
             return diatonicDegrees.isEmpty ? "出題する和音を1つ以上選んでください" : nil
+        case .progression:
+            switch progressionSource {
+            case .curated:
+                return progressions.isEmpty ? "出題する進行を1つ以上選んでください" : nil
+            case .random:
+                return progressionRandomDegrees.count < 2 ? "進行に使う和音を2つ以上選んでください" : nil
+            }
+        }
+    }
+
+    /// 出題する進行の平均の和音数(所要時間の目安用)。
+    var averageProgressionLength: Double {
+        switch progressionSource {
+        case .random:
+            return Double(progressionRandomLength)
+        case .curated:
+            let lengths = progressions.compactMap { ChordProgression.find($0)?.chords.count }
+            return lengths.isEmpty ? 4 : Double(lengths.reduce(0, +)) / Double(lengths.count)
         }
     }
 
@@ -126,6 +157,14 @@ struct TrainingSettings: Codable, Equatable {
 
     /// 1 問あたりのおおよその秒数(読み上げは 1 秒として概算)。
     var estimatedSecondsPerQuestion: Double {
+        if mode == .progression {
+            let length = averageProgressionLength
+            let play = length * progressionChordDuration
+            let target = Double(progressionRepeatCount) * play + Double(max(progressionRepeatCount - 1, 0)) * gapBetweenRepeats
+            let speech = 0.6 * length
+            let replay = progressionAnswerReplay ? 0.5 + length * max(progressionChordDuration, 1.0) : 0
+            return Self.tonicChordDuration + Self.contextGap + target + thinkTime + speech + replay + gapAfterAnswer
+        }
         var noteLength = chordDuration
         if mode == .interval && intervalDirections != [.harmonic] {
             noteLength += ChordSynth.melodicStep
@@ -153,6 +192,14 @@ struct TrainingSettings: Codable, Equatable {
         scaleDegrees = try c.decodeIfPresent(Set<ScaleDegree>.self, forKey: .scaleDegrees) ?? d.scaleDegrees
         diatonicDegrees = try c.decodeIfPresent(Set<ScaleDegree>.self, forKey: .diatonicDegrees) ?? d.diatonicDegrees
         diatonicSevenths = try c.decodeIfPresent(Bool.self, forKey: .diatonicSevenths) ?? d.diatonicSevenths
+        progressionSource = try c.decodeIfPresent(ProgressionSource.self, forKey: .progressionSource) ?? d.progressionSource
+        progressions = try c.decodeIfPresent(Set<String>.self, forKey: .progressions) ?? d.progressions
+        progressionRandomDegrees = try c.decodeIfPresent(Set<ScaleDegree>.self, forKey: .progressionRandomDegrees) ?? d.progressionRandomDegrees
+        progressionRandomSevenths = try c.decodeIfPresent(Bool.self, forKey: .progressionRandomSevenths) ?? d.progressionRandomSevenths
+        progressionRandomLength = try c.decodeIfPresent(Int.self, forKey: .progressionRandomLength) ?? d.progressionRandomLength
+        progressionChordDuration = try c.decodeIfPresent(Double.self, forKey: .progressionChordDuration) ?? d.progressionChordDuration
+        progressionRepeatCount = try c.decodeIfPresent(Int.self, forKey: .progressionRepeatCount) ?? d.progressionRepeatCount
+        progressionAnswerReplay = try c.decodeIfPresent(Bool.self, forKey: .progressionAnswerReplay) ?? d.progressionAnswerReplay
         repeatCount = try c.decodeIfPresent(Int.self, forKey: .repeatCount) ?? d.repeatCount
         pattern = try c.decodeIfPresent(PlayPattern.self, forKey: .pattern) ?? d.pattern
         randomInversion = try c.decodeIfPresent(Bool.self, forKey: .randomInversion) ?? d.randomInversion
@@ -234,6 +281,22 @@ struct Preset: Identifiable {
         }
     }
 
+    private static func curatedProgressions(_ id: String, _ title: String, _ detail: String, _ ids: Set<String>) -> Preset {
+        Preset(id: id, mode: .progression, title: title, detail: detail) {
+            $0.progressionSource = .curated
+            $0.progressions = ids
+        }
+    }
+
+    private static func randomProgressions(_ id: String, _ title: String, _ detail: String, _ degrees: Set<ScaleDegree>, sevenths: Bool) -> Preset {
+        Preset(id: id, mode: .progression, title: title, detail: detail) {
+            $0.progressionSource = .random
+            $0.progressionRandomDegrees = degrees
+            $0.progressionRandomSevenths = sevenths
+            $0.progressionRandomLength = 4
+        }
+    }
+
     static let all: [Preset] = [
         chord("step1", "Step 1: メジャー / マイナー", "ルートC固定。明るい・暗いの聞き分け",
               [.major, .minor], [.c]),
@@ -272,5 +335,18 @@ struct Preset: Identifiable {
                  Set(ScaleDegree.allCases), sevenths: false),
         diatonic("diatonic4", "Step 4: 7つの四和音すべて", "IM7・IIm7・V7 など",
                  Set(ScaleDegree.allCases), sevenths: true),
+
+        curatedProgressions("progression1", "Step 1: ポップスの定番", "スリーコード・アクシス・小室・50年代",
+                            ["threeChords", "axis", "komuro", "fifties"]),
+        curatedProgressions("progression2", "Step 2: ポップスの定番すべて", "王道・循環・ツーファイブワン・カノンを追加",
+                            ChordProgression.ids(in: .pop)),
+        curatedProgressions("progression3", "Step 3: シティポップ・渋谷系", "丸サ・1625・サブドミナントマイナーなど",
+                            ChordProgression.ids(in: .cityPop)),
+        curatedProgressions("progression4", "Step 4: ジャズ", "ツーファイブワン・コンファメーション進行",
+                            ChordProgression.ids(in: .jazz)),
+        randomProgressions("progression5", "Step 5: ランダム(I・IV・V・VIm)", "4和音の進行をランダムに作る",
+                           [.one, .four, .five, .six], sevenths: false),
+        randomProgressions("progression6", "Step 6: ランダム(7つの四和音)", "総仕上げ",
+                           Set(ScaleDegree.allCases), sevenths: true),
     ]
 }

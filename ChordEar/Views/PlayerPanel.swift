@@ -85,6 +85,18 @@ struct PlayerPanel: View {
                 .map { $0.roman + $0.diatonicQuality(seventh: s.diatonicSevenths).symbol }
                 .joined(separator: " / ")
             text += "和音: \(degrees)(キーは毎問変化)"
+        case .progression:
+            switch s.progressionSource {
+            case .curated:
+                let names = ChordProgression.all.filter { s.progressions.contains($0.id) }.map(\.name)
+                text += "進行: \(names.count)種類(\(names.prefix(3).joined(separator: "・"))\(names.count > 3 ? "…" : ""))"
+            case .random:
+                let degrees = s.progressionRandomDegrees.sorted()
+                    .map { ProgressionChord($0, $0.diatonicQuality(seventh: s.progressionRandomSevenths)).symbol }
+                    .joined(separator: " / ")
+                text += "ランダム進行(\(s.progressionRandomLength)和音): \(degrees)"
+            }
+            text += "\nキーは毎問変化"
         }
         text += "\n\(count)"
         if s.questionCount > 0 {
@@ -106,8 +118,9 @@ struct PlayerPanel: View {
                 if let question = engine.currentQuestion, engine.answerRevealed {
                     Text(question.answer.title)
                         .font(.system(size: 60, weight: .bold, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.3)
+                        .multilineTextAlignment(.center)
                     Text(question.answer.detail)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

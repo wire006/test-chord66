@@ -24,6 +24,8 @@ struct ContentView: View {
                         ScaleDegreeSection()
                     case .diatonicChord:
                         DiatonicSection()
+                    case .progression:
+                        ProgressionSection()
                     }
                     PlaybackSection()
                     TimingSection()

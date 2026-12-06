@@ -6,6 +6,7 @@ enum TrainingMode: String, CaseIterable, Codable, Identifiable {
     case interval       // A: 2 音の音程
     case scaleDegree    // B: キーの中での 1 音の位置(階名)
     case diatonicChord  // C: キーの中での和音の位置(ディグリー)
+    case progression    // コード進行(度数で答える)
 
     var id: String { rawValue }
 
@@ -15,6 +16,18 @@ enum TrainingMode: String, CaseIterable, Codable, Identifiable {
         case .interval: return "音程"
         case .scaleDegree: return "階名"
         case .diatonicChord: return "ディグリー"
+        case .progression: return "コード進行"
+        }
+    }
+
+    /// モード切り替えボタン用の短い名前。
+    var shortLabel: String {
+        switch self {
+        case .chordQuality: return "コード"
+        case .interval: return "音程"
+        case .scaleDegree: return "階名"
+        case .diatonicChord: return "度数"
+        case .progression: return "進行"
         }
     }
 
@@ -28,11 +41,13 @@ enum TrainingMode: String, CaseIterable, Codable, Identifiable {
             return "キーを示す和音(I–IV–V–I)の後に鳴る1音が、音階の何番目かを答えます。キーは毎問変わります。"
         case .diatonicChord:
             return "キーを示す和音(I–IV–V–I)の後に鳴る和音が、キーの中で何度の和音かを答えます。キーは毎問変わります。"
+        case .progression:
+            return "キーの主和音(I)の後に鳴るコード進行を、度数で答えます(例: “one, five, six minor, four”)。キーは毎問変わります。"
         }
     }
 
-    /// キーを示す和音進行を毎問鳴らすか。
-    var usesKeyContext: Bool { self == .scaleDegree || self == .diatonicChord }
+    /// キーを示す和音を毎問鳴らすか。
+    var usesKeyContext: Bool { self == .scaleDegree || self == .diatonicChord || self == .progression }
 }
 
 /// 2 音の音程(半音数 1〜12)。
@@ -143,14 +158,21 @@ struct MajorKey: Hashable {
         PitchClass(rawValue: (tonic.rawValue + degree.semitones) % 12)!
     }
 
+    /// 主和音(ベース+3 声)。
+    var tonicChord: [Int] {
+        let t = tonicMidi
+        return [t - 12, t, t + 4, t + 7]
+    }
+
     /// 音階上の音の正しい綴り(例: キー A♭ の 4 → "D♭"、キー F♯ の 7 → "E♯")。
-    func noteName(of degree: ScaleDegree) -> String {
+    /// alteration で半音下げた・上げた音(キー C の ♭7 → "B♭")も綴れる。
+    func noteName(of degree: ScaleDegree, alteration: Int = 0) -> String {
         let letters = ["C", "D", "E", "F", "G", "A", "B"]
         let naturalPitchClasses = [0, 2, 4, 5, 7, 9, 11]
         let keyLetterIndex = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6][tonic.rawValue]
 
         let letter = (keyLetterIndex + degree.rawValue - 1) % 7
-        let pitchClass = (tonic.rawValue + degree.semitones) % 12
+        let pitchClass = (tonic.rawValue + degree.semitones + alteration + 12) % 12
         var offset = (pitchClass - naturalPitchClasses[letter] + 12) % 12
         if offset > 6 { offset -= 12 }
         let accidental: String

@@ -14,15 +14,18 @@ struct Question: Identifiable {
     let id = UUID()
     /// 1 始まりの問題番号。
     let number: Int
-    /// 問題の前に 1 回だけ鳴らす和音の列(キーを示す I–IV–V–I)。不要なら空。
+    /// 問題の前に 1 回だけ鳴らす和音の列(キーを示す I–IV–V–I など)。不要なら空。
     let context: [[Int]]
-    /// 問題として鳴らす音(MIDI ノート番号)。
-    let notes: [Int]
+    var contextChordDuration: Double = TrainingSettings.contextChordDuration
+    /// 問題として鳴らす和音の列(MIDI ノート番号)。コード進行以外は 1 要素。
+    let chords: [[Int]]
     /// 各回の鳴らし方(要素数 = 鳴らす回数)。
     let strikes: [StrikeStyle]
     let answer: Answer
     /// 同じ問題が連続しないよう比べるためのキー。
     let identity: String
+    /// コード進行の各和音の読み上げ(答え合わせ再生用)。コード進行以外は空。
+    var stepSpoken: [String] = []
 }
 
 /// 選択された範囲からランダムに出題する。
@@ -59,6 +62,8 @@ struct QuestionGenerator {
         case .interval: return settings.intervals.count * settings.intervalDirections.count
         case .scaleDegree: return settings.scaleDegrees.count
         case .diatonicChord: return settings.diatonicDegrees.count
+        case .progression:
+            return settings.progressionSource == .curated ? settings.progressions.count : 100
         }
     }
 
@@ -70,6 +75,7 @@ struct QuestionGenerator {
         case .interval: return makeInterval(number: number, using: &rng)
         case .scaleDegree: return makeScaleDegree(number: number, using: &rng)
         case .diatonicChord: return makeDiatonicChord(number: number, using: &rng)
+        case .progression: return makeProgression(number: number, using: &rng)
         }
     }
 
@@ -85,7 +91,7 @@ struct QuestionGenerator {
             title: chord.symbol,
             detail: quality.japaneseName
         )
-        return Question(number: number, context: [], notes: voicing(for: chord, using: &rng),
+        return Question(number: number, context: [], chords: [voicing(for: chord, using: &rng)],
                         strikes: patternStrikes, answer: answer, identity: chord.symbol)
     }
 
@@ -117,7 +123,7 @@ struct QuestionGenerator {
             title: kind.japaneseName,
             detail: "\(kind.symbol)・\(direction.label)(\(direction == .harmonic ? "\(lowName)+\(highName)" : motion))"
         )
-        return Question(number: number, context: [], notes: [low, high],
+        return Question(number: number, context: [], chords: [[low, high]],
                         strikes: Array(repeating: direction.strike, count: repeats),
                         answer: answer, identity: "\(kind.rawValue)-\(direction.rawValue)")
     }
@@ -133,7 +139,7 @@ struct QuestionGenerator {
             title: "\(degree.rawValue)",
             detail: "\(degree.solfege)(キー\(key.name): \(key.noteName(of: degree)))"
         )
-        return Question(number: number, context: key.cadence, notes: [note],
+        return Question(number: number, context: key.cadence, chords: [[note]],
                         strikes: Array(repeating: .block, count: repeats),
                         answer: answer, identity: "\(degree.rawValue)")
     }
@@ -153,8 +159,58 @@ struct QuestionGenerator {
             title: degree.roman + quality.symbol,
             detail: "キー\(key.name): \(key.noteName(of: degree))\(quality.symbol)"
         )
-        return Question(number: number, context: key.cadence, notes: voicing(for: chord, using: &rng),
+        return Question(number: number, context: key.cadence, chords: [voicing(for: chord, using: &rng)],
                         strikes: patternStrikes, answer: answer, identity: degree.roman)
+    }
+
+    // MARK: - コード進行
+
+    private mutating func makeProgression<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
+        let key = randomKey(using: &rng)
+        let steps: [ProgressionChord]
+        let name: String?
+        let identity: String
+
+        switch settings.progressionSource {
+        case .curated:
+            let options = ChordProgression.all.filter { settings.progressions.contains($0.id) }
+            let progression = options.randomElement(using: &rng)!
+            steps = progression.chords
+            name = progression.name
+            identity = progression.id
+        case .random:
+            let degrees = settings.progressionRandomDegrees.sorted()
+            var sequence: [ScaleDegree] = []
+            for _ in 0..<max(settings.progressionRandomLength, 2) {
+                var degree = degrees.randomElement(using: &rng)!
+                var attempts = 0
+                // 同じ和音が続かないようにする
+                while degrees.count > 1, degree == sequence.last, attempts < 20 {
+                    degree = degrees.randomElement(using: &rng)!
+                    attempts += 1
+                }
+                sequence.append(degree)
+            }
+            steps = sequence.map { ProgressionChord($0, $0.diatonicQuality(seventh: settings.progressionRandomSevenths)) }
+            name = nil
+            identity = steps.map(\.symbol).joined(separator: "-")
+        }
+
+        let voiced = VoiceLeading.voice(steps.map { $0.chord(in: key) })
+        let chordNames = steps.map { $0.name(in: key) }.joined(separator: " – ")
+        let answer = Answer(
+            spoken: steps.map(\.spoken).joined(separator: ", "),
+            title: steps.map(\.symbol).joined(separator: " – "),
+            detail: (name.map { "\($0) / " } ?? "") + "キー\(key.name): \(chordNames)"
+        )
+        return Question(number: number,
+                        context: [key.tonicChord],
+                        contextChordDuration: TrainingSettings.tonicChordDuration,
+                        chords: voiced,
+                        strikes: Array(repeating: .block, count: max(settings.progressionRepeatCount, 1)),
+                        answer: answer,
+                        identity: identity,
+                        stepSpoken: steps.map(\.spoken))
     }
 
     // MARK: - 共通
