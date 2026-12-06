@@ -1,0 +1,189 @@
+import Foundation
+
+/// コード進行の中の 1 和音。キーに対する度数で表す。
+struct ProgressionChord: Hashable {
+    let degree: ScaleDegree
+    /// 長音階の音からの変化(-1 = ♭、+1 = ♯)。キーの外の和音(♭VII7 など)に使う。
+    let alteration: Int
+    let quality: ChordQuality
+
+    init(_ degree: ScaleDegree, _ quality: ChordQuality = .major, alteration: Int = 0) {
+        self.degree = degree
+        self.quality = quality
+        self.alteration = alteration
+    }
+
+    /// 主音からの半音数。
+    var semitones: Int { (degree.semitones + alteration + 12) % 12 }
+
+    private var accidental: String { alteration < 0 ? "♭" : alteration > 0 ? "♯" : "" }
+
+    /// 例: "IVM7", "♭VII7", "VIm", "I"
+    var symbol: String { accidental + degree.roman + quality.symbol }
+
+    /// 例: "four major seven", "flat seven seven", "six minor", "one"
+    var spoken: String {
+        let prefix = alteration < 0 ? "flat " : alteration > 0 ? "sharp " : ""
+        let number = prefix + degree.spokenNumber
+        return quality == .major ? number : "\(number) \(quality.spoken)"
+    }
+
+    func chord(in key: MajorKey) -> Chord {
+        Chord(root: PitchClass(rawValue: (key.tonic.rawValue + semitones) % 12)!, quality: quality)
+    }
+
+    /// キーの中での実際のコード名(例: キー C の ♭VII7 → "B♭7")。
+    func name(in key: MajorKey) -> String {
+        key.noteName(of: degree, alteration: alteration) + quality.symbol
+    }
+}
+
+enum ProgressionCategory: String, CaseIterable, Identifiable {
+    case pop, cityPop, jazz
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .pop: return "ポップスの定番"
+        case .cityPop: return "シティポップ・渋谷系"
+        case .jazz: return "ジャズ"
+        }
+    }
+}
+
+/// 進行の出題方式。
+enum ProgressionSource: String, CaseIterable, Codable, Identifiable {
+    case curated  // 定番進行のリストから
+    case random   // 選んだ和音からランダムに作る
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .curated: return "定番進行"
+        case .random: return "ランダム"
+        }
+    }
+}
+
+/// 名前の付いた定番のコード進行(長調)。
+struct ChordProgression: Identifiable {
+    let id: String
+    let name: String
+    let category: ProgressionCategory
+    let chords: [ProgressionChord]
+
+    /// 例: "I – V – VIm – IV"
+    var symbol: String { chords.map(\.symbol).joined(separator: " – ") }
+
+    static func find(_ id: String) -> ChordProgression? {
+        all.first { $0.id == id }
+    }
+
+    static func ids(in category: ProgressionCategory) -> Set<String> {
+        Set(all.filter { $0.category == category }.map(\.id))
+    }
+
+    private typealias C = ProgressionChord
+
+    static let all: [ChordProgression] = [
+        // ポップスの定番(三和音)
+        ChordProgression(id: "threeChords", name: "スリーコード", category: .pop,
+                         chords: [C(.one), C(.four), C(.five), C(.one)]),
+        ChordProgression(id: "axis", name: "アクシス進行", category: .pop,
+                         chords: [C(.one), C(.five), C(.six, .minor), C(.four)]),
+        ChordProgression(id: "komuro", name: "小室進行", category: .pop,
+                         chords: [C(.six, .minor), C(.four), C(.five), C(.one)]),
+        ChordProgression(id: "fifties", name: "50年代進行", category: .pop,
+                         chords: [C(.one), C(.six, .minor), C(.four), C(.five)]),
+        ChordProgression(id: "royal", name: "王道進行", category: .pop,
+                         chords: [C(.four), C(.five), C(.three, .minor), C(.six, .minor)]),
+        ChordProgression(id: "circle", name: "循環進行", category: .pop,
+                         chords: [C(.one), C(.six, .minor), C(.two, .minor), C(.five)]),
+        ChordProgression(id: "twoFiveOne", name: "ツーファイブワン", category: .pop,
+                         chords: [C(.two, .minor), C(.five), C(.one)]),
+        ChordProgression(id: "canon", name: "カノン進行", category: .pop,
+                         chords: [C(.one), C(.five), C(.six, .minor), C(.three, .minor),
+                                  C(.four), C(.one), C(.four), C(.five)]),
+
+        // シティポップ・渋谷系(セブンス・借用和音)
+        ChordProgression(id: "marusa", name: "丸サ進行(Just The Two Of Us 進行)", category: .cityPop,
+                         chords: [C(.four, .major7), C(.three, .dominant7), C(.six, .minor7),
+                                  C(.five, .minor7), C(.one, .dominant7)]),
+        ChordProgression(id: "royal7", name: "王道進行(セブンス)", category: .cityPop,
+                         chords: [C(.four, .major7), C(.five, .dominant7), C(.three, .minor7), C(.six, .minor7)]),
+        ChordProgression(id: "subdominantMinor", name: "サブドミナントマイナー", category: .cityPop,
+                         chords: [C(.four, .major7), C(.four, .minor7), C(.three, .minor7), C(.six, .minor7)]),
+        ChordProgression(id: "oneSixTwoFive", name: "イチロクニーゴー(1625)", category: .cityPop,
+                         chords: [C(.one, .major7), C(.six, .minor7), C(.two, .minor7), C(.five, .dominant7)]),
+        ChordProgression(id: "threeSixTwoFive", name: "サンロクニーゴー(3625)", category: .cityPop,
+                         chords: [C(.three, .minor7), C(.six, .minor7), C(.two, .minor7), C(.five, .dominant7)]),
+        ChordProgression(id: "flatSixFlatSeven", name: "♭VI – ♭VII – I(借用和音)", category: .cityPop,
+                         chords: [C(.six, .major7, alteration: -1), C(.seven, .dominant7, alteration: -1), C(.one, .major7)]),
+
+        // ジャズ
+        ChordProgression(id: "twoFiveOne7", name: "ツーファイブワン(セブンス)", category: .jazz,
+                         chords: [C(.two, .minor7), C(.five, .dominant7), C(.one, .major7)]),
+        ChordProgression(id: "confirmationA", name: "コンファメーション進行(前半)", category: .jazz,
+                         chords: [C(.one, .major7), C(.seven, .halfDiminished7), C(.three, .dominant7), C(.six, .minor7),
+                                  C(.two, .dominant7), C(.five, .minor7), C(.one, .dominant7), C(.four, .major7)]),
+        ChordProgression(id: "confirmationB", name: "コンファメーション進行(後半)", category: .jazz,
+                         chords: [C(.four, .major7), C(.four, .minor7), C(.seven, .dominant7, alteration: -1), C(.three, .minor7),
+                                  C(.six, .dominant7), C(.two, .minor7), C(.five, .dominant7), C(.one, .major7)]),
+    ]
+}
+
+/// コード進行のボイシング。ベースはルート、上声部は前の和音からの動きが最も小さい形を選ぶ。
+enum VoiceLeading {
+    private static let upperRange = 50...77  // D3〜F5
+
+    static func voice(_ chords: [Chord]) -> [[Int]] {
+        var result: [[Int]] = []
+        var previous: [Int]?
+        for chord in chords {
+            let candidates = upperCandidates(for: chord)
+            guard !candidates.isEmpty else { continue }
+            let upper: [Int]
+            if let previous {
+                upper = candidates.min { cost($0, previous) < cost($1, previous) }!
+            } else {
+                // 最初の和音は真ん中あたり(E4 付近)に置く
+                upper = candidates.min { abs(center($0) - 64) < abs(center($1) - 64) }!
+            }
+            previous = upper
+            let bass = 36 + chord.root.rawValue  // C2〜B2
+            result.append([bass] + upper)
+        }
+        return result
+    }
+
+    /// 構成音を密集配置した、すべての転回形・オクターブの候補。
+    private static func upperCandidates(for chord: Chord) -> [[Int]] {
+        var pitchClasses: [Int] = []
+        for interval in chord.quality.intervals {
+            let pc = (chord.root.rawValue + interval) % 12
+            if !pitchClasses.contains(pc) { pitchClasses.append(pc) }
+        }
+        var candidates: [[Int]] = []
+        for lowest in upperRange where pitchClasses.contains(lowest % 12) {
+            let offsets = pitchClasses.map { ($0 - lowest % 12 + 12) % 12 }.sorted()
+            let notes = offsets.map { lowest + $0 }
+            if let top = notes.last, top <= upperRange.upperBound {
+                candidates.append(notes)
+            }
+        }
+        return candidates
+    }
+
+    /// 2 つの和音の各音が、相手の最も近い音からどれだけ離れているかの合計。
+    private static func cost(_ a: [Int], _ b: [Int]) -> Int {
+        let ab = a.reduce(0) { sum, x in sum + b.map { abs($0 - x) }.min()! }
+        let ba = b.reduce(0) { sum, x in sum + a.map { abs($0 - x) }.min()! }
+        return ab + ba
+    }
+
+    private static func center(_ notes: [Int]) -> Int {
+        notes.reduce(0, +) / max(notes.count, 1)
+    }
+}
