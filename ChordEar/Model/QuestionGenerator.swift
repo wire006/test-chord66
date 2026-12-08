@@ -2,12 +2,16 @@ import Foundation
 
 /// 答え。読み上げと画面表示に使う。
 struct Answer {
-    /// 読み上げテキスト(英語)。例: "D minor seven", "five", "perfect fifth"
+    /// 読み上げテキスト。例: "D minor seven", "five", "perfect fifth", "アクシス進行"
     let spoken: String
-    /// 大きく表示する答え。例: "Dm7", "V", "5", "完全5度"
+    /// 大きく表示する答え。例: "Dm7", "V", "5", "完全5度", "アクシス進行"
     let title: String
     /// 補足。例: "マイナーセブンス", "キーC: G", "P5・上行(C→G)"
     let detail: String
+    /// 読み上げの言語。進行名を日本語で読むときだけ "ja-JP"。
+    var language: String = "en-US"
+    /// spoken に続けて英語で読み上げるテキスト(進行名+度数のときの度数)。不要なら nil。
+    var followUp: String? = nil
 }
 
 struct Question: Identifiable {
@@ -168,7 +172,7 @@ struct QuestionGenerator {
     private mutating func makeProgression<R: RandomNumberGenerator>(number: Int, using rng: inout R) -> Question {
         let key = randomKey(using: &rng)
         let steps: [ProgressionChord]
-        let name: String?
+        let named: ChordProgression?
         let identity: String
 
         switch settings.progressionSource {
@@ -176,7 +180,7 @@ struct QuestionGenerator {
             let options = ChordProgression.all.filter { settings.progressions.contains($0.id) }
             let progression = options.randomElement(using: &rng)!
             steps = progression.chords
-            name = progression.name
+            named = progression
             identity = progression.id
         case .random:
             let degrees = settings.progressionRandomDegrees.sorted()
@@ -192,17 +196,27 @@ struct QuestionGenerator {
                 sequence.append(degree)
             }
             steps = sequence.map { ProgressionChord($0, $0.diatonicQuality(seventh: settings.progressionRandomSevenths)) }
-            name = nil
+            named = nil
             identity = steps.map(\.symbol).joined(separator: "-")
         }
 
         let voiced = VoiceLeading.voice(steps.map { $0.chord(in: key) })
         let chordNames = steps.map { $0.name(in: key) }.joined(separator: " – ")
-        let answer = Answer(
-            spoken: steps.map(\.spoken).joined(separator: ", "),
-            title: steps.map(\.symbol).joined(separator: " – "),
-            detail: (name.map { "\($0) / " } ?? "") + "キー\(key.name): \(chordNames)"
-        )
+        let romans = steps.map(\.symbol).joined(separator: " – ")
+        let degreesSpoken = steps.map(\.spoken).joined(separator: ", ")
+        let answer: Answer
+        if let named, settings.progressionAnnounce != .degrees {
+            // 定番進行は進行名を日本語で読み上げる(設定により続けて度数を英語で)
+            answer = Answer(spoken: named.spokenName,
+                            title: named.name,
+                            detail: "\(romans) / キー\(key.name): \(chordNames)",
+                            language: "ja-JP",
+                            followUp: settings.progressionAnnounce == .nameAndDegrees ? degreesSpoken : nil)
+        } else {
+            answer = Answer(spoken: degreesSpoken,
+                            title: romans,
+                            detail: (named.map { "\($0.name) / " } ?? "") + "キー\(key.name): \(chordNames)")
+        }
         return Question(number: number,
                         context: [key.tonicChord],
                         contextChordDuration: TrainingSettings.tonicChordDuration,

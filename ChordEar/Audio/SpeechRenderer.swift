@@ -7,18 +7,19 @@ actor SpeechRenderer {
     private let sampleRate: Double
     private let synthesizer = AVSpeechSynthesizer()
     private var cache: [String: [Float]] = [:]
-    private lazy var voice: AVSpeechSynthesisVoice? = Self.bestEnglishVoice()
+    /// 言語ごとに選んだ音声("en-US" / "ja-JP")。
+    private var voices: [String: AVSpeechSynthesisVoice?] = [:]
 
     init(sampleRate: Double) {
         self.sampleRate = sampleRate
     }
 
-    func samples(for text: String, rate: Double) async -> [Float] {
-        let key = "\(rate)|\(text)"
+    func samples(for text: String, rate: Double, language: String = "en-US") async -> [Float] {
+        let key = "\(language)|\(rate)|\(text)"
         if let cached = cache[key] { return cached }
 
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
+        utterance.voice = voice(for: language)
         utterance.rate = Float(rate)
 
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else { return [] }
@@ -41,12 +42,19 @@ actor SpeechRenderer {
         return result
     }
 
-    /// 端末にある en-US 音声のうち最も高品質なものを選ぶ。
+    private func voice(for language: String) -> AVSpeechSynthesisVoice? {
+        if let cached = voices[language] { return cached }
+        let voice = Self.bestVoice(language: language)
+        voices[language] = voice
+        return voice
+    }
+
+    /// 端末にある指定言語の音声のうち最も高品質なものを選ぶ。
     /// (設定 > アクセシビリティ > 読み上げコンテンツ > 声 から高品質な音声を追加すると自動で使われる)
-    private static func bestEnglishVoice() -> AVSpeechSynthesisVoice? {
-        let candidates = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-US" }
+    private static func bestVoice(language: String) -> AVSpeechSynthesisVoice? {
+        let candidates = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == language }
         let best = candidates.max { $0.quality.rawValue < $1.quality.rawValue }
-        return best ?? AVSpeechSynthesisVoice(language: "en-US")
+        return best ?? AVSpeechSynthesisVoice(language: language)
     }
 }
 

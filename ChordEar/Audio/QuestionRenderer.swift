@@ -21,7 +21,13 @@ final class QuestionRenderer {
     }
 
     func render(_ question: Question, settings: TrainingSettings) async -> RenderedQuestion? {
-        let voice = await speech.samples(for: question.answer.spoken, rate: settings.speechRate)
+        var voice = await speech.samples(for: question.answer.spoken, rate: settings.speechRate,
+                                         language: question.answer.language)
+        // 進行名+度数: 日本語の進行名に続けて、少し間をあけて度数を英語で
+        if let followUp = question.answer.followUp {
+            voice += [Float](repeating: 0, count: Int(0.35 * self.sampleRate))
+            voice += await speech.samples(for: followUp, rate: settings.speechRate)
+        }
         // 答え合わせ再生用に、進行の各和音の度数も読み上げ音声にしておく
         var stepVoices: [[Float]] = []
         if settings.mode == .progression && settings.progressionAnswerReplay {
@@ -31,8 +37,9 @@ final class QuestionRenderer {
         }
         let sampleRate = self.sampleRate
 
+        let finalVoice = voice
         let (a, b) = await Task.detached(priority: .userInitiated) { [stepVoices] in
-            Self.compose(question: question, settings: settings, voice: voice, stepVoices: stepVoices, sampleRate: sampleRate)
+            Self.compose(question: question, settings: settings, voice: finalVoice, stepVoices: stepVoices, sampleRate: sampleRate)
         }.value
 
         guard let partA = makeBuffer(a), let partB = makeBuffer(b) else { return nil }
