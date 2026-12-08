@@ -304,6 +304,21 @@ struct ProgressionSection: View {
 
         switch store.settings.progressionSource {
         case .curated:
+            Section {
+                Picker("答えの読み上げ", selection: $store.settings.progressionAnnounce) {
+                    ForEach(ProgressionAnnounce.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("答えの読み上げ")
+            } footer: {
+                Text(store.settings.progressionAnnounce.example
+                     + (store.settings.progressionAnnounce == .name
+                        ? "。日本語の音声で読み上げます。画面には度数とコード名も表示されます。"
+                        : "。画面には進行名も表示されます。"))
+            }
             ForEach(ProgressionCategory.allCases) { category in
                 Section(category.title) {
                     ForEach(ChordProgression.all.filter { $0.category == category }) { progression in

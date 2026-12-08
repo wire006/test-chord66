@@ -89,6 +89,8 @@ struct TrainingSettings: Codable, Equatable {
     // コード進行モード
     var progressionSource: ProgressionSource = .curated
     var progressions: Set<String> = ["threeChords", "axis", "komuro", "fifties"]
+    /// 定番進行の答えの読み上げ方。ランダム生成の進行は名前がないので常に度数を英語で読む。
+    var progressionAnnounce: ProgressionAnnounce = .name
     var progressionRandomDegrees: Set<ScaleDegree> = [.one, .four, .five, .six]
     var progressionRandomSevenths: Bool = false
     var progressionRandomLength: Int = 4
@@ -194,6 +196,7 @@ struct TrainingSettings: Codable, Equatable {
         diatonicSevenths = try c.decodeIfPresent(Bool.self, forKey: .diatonicSevenths) ?? d.diatonicSevenths
         progressionSource = try c.decodeIfPresent(ProgressionSource.self, forKey: .progressionSource) ?? d.progressionSource
         progressions = try c.decodeIfPresent(Set<String>.self, forKey: .progressions) ?? d.progressions
+        progressionAnnounce = try c.decodeIfPresent(ProgressionAnnounce.self, forKey: .progressionAnnounce) ?? d.progressionAnnounce
         progressionRandomDegrees = try c.decodeIfPresent(Set<ScaleDegree>.self, forKey: .progressionRandomDegrees) ?? d.progressionRandomDegrees
         progressionRandomSevenths = try c.decodeIfPresent(Bool.self, forKey: .progressionRandomSevenths) ?? d.progressionRandomSevenths
         progressionRandomLength = try c.decodeIfPresent(Int.self, forKey: .progressionRandomLength) ?? d.progressionRandomLength

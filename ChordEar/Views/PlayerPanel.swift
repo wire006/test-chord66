@@ -90,6 +90,7 @@ struct PlayerPanel: View {
             case .curated:
                 let names = ChordProgression.all.filter { s.progressions.contains($0.id) }.map(\.name)
                 text += "進行: \(names.count)種類(\(names.prefix(3).joined(separator: "・"))\(names.count > 3 ? "…" : ""))"
+                text += "\n答え: \(s.progressionAnnounce.label)"
             case .random:
                 let degrees = s.progressionRandomDegrees.sorted()
                     .map { ProgressionChord($0, $0.diatonicQuality(seventh: s.progressionRandomSevenths)).symbol }

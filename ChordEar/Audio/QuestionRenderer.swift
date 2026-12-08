@@ -21,7 +21,8 @@ final class QuestionRenderer {
     }
 
     func render(_ question: Question, settings: TrainingSettings) async -> RenderedQuestion? {
-        let voice = await speech.samples(for: question.answer.spoken, rate: settings.speechRate)
+        let voice = await speech.samples(for: question.answer.spoken, rate: settings.speechRate,
+                                         language: question.answer.language)
         // 答え合わせ再生用に、進行の各和音の度数も読み上げ音声にしておく
         var stepVoices: [[Float]] = []
         if settings.mode == .progression && settings.progressionAnswerReplay {

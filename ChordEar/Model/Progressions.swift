@@ -67,12 +67,39 @@ enum ProgressionSource: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// コード進行モードの答えの読み上げ方(定番進行のとき)。
+enum ProgressionAnnounce: String, CaseIterable, Codable, Identifiable {
+    case name     // 進行名を日本語で(例: 「アクシス進行」)
+    case degrees  // 度数を英語で(例: “one, five, six minor, four”)
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .name: return "進行名(日本語)"
+        case .degrees: return "度数(英語)"
+        }
+    }
+
+    var example: String {
+        switch self {
+        case .name: return "例: 「アクシス進行」"
+        case .degrees: return "例: “one, five, six minor, four”"
+        }
+    }
+}
+
 /// 名前の付いた定番のコード進行(長調)。
 struct ChordProgression: Identifiable {
     let id: String
     let name: String
     let category: ProgressionCategory
     let chords: [ProgressionChord]
+    /// 読み上げ用の名前。表示名と読み方が違うときだけ指定する(括弧や記号を読ませないため)。
+    var reading: String? = nil
+
+    /// 答えとして日本語で読み上げる進行名。
+    var spokenName: String { reading ?? name }
 
     /// 例: "I – V – VIm – IV"
     var symbol: String { chords.map(\.symbol).joined(separator: " – ") }
@@ -96,7 +123,8 @@ struct ChordProgression: Identifiable {
         ChordProgression(id: "komuro", name: "小室進行", category: .pop,
                          chords: [C(.six, .minor), C(.four), C(.five), C(.one)]),
         ChordProgression(id: "fifties", name: "50年代進行", category: .pop,
-                         chords: [C(.one), C(.six, .minor), C(.four), C(.five)]),
+                         chords: [C(.one), C(.six, .minor), C(.four), C(.five)],
+                         reading: "ごじゅうねんだい進行"),
         ChordProgression(id: "royal", name: "王道進行", category: .pop,
                          chords: [C(.four), C(.five), C(.three, .minor), C(.six, .minor)]),
         ChordProgression(id: "circle", name: "循環進行", category: .pop,
@@ -110,27 +138,35 @@ struct ChordProgression: Identifiable {
         // シティポップ・渋谷系(セブンス・借用和音)
         ChordProgression(id: "marusa", name: "丸サ進行(Just The Two Of Us 進行)", category: .cityPop,
                          chords: [C(.four, .major7), C(.three, .dominant7), C(.six, .minor7),
-                                  C(.five, .minor7), C(.one, .dominant7)]),
+                                  C(.five, .minor7), C(.one, .dominant7)],
+                         reading: "まるさ進行"),
         ChordProgression(id: "royal7", name: "王道進行(セブンス)", category: .cityPop,
-                         chords: [C(.four, .major7), C(.five, .dominant7), C(.three, .minor7), C(.six, .minor7)]),
+                         chords: [C(.four, .major7), C(.five, .dominant7), C(.three, .minor7), C(.six, .minor7)],
+                         reading: "王道進行、セブンス"),
         ChordProgression(id: "subdominantMinor", name: "サブドミナントマイナー", category: .cityPop,
                          chords: [C(.four, .major7), C(.four, .minor7), C(.three, .minor7), C(.six, .minor7)]),
         ChordProgression(id: "oneSixTwoFive", name: "イチロクニーゴー(1625)", category: .cityPop,
-                         chords: [C(.one, .major7), C(.six, .minor7), C(.two, .minor7), C(.five, .dominant7)]),
+                         chords: [C(.one, .major7), C(.six, .minor7), C(.two, .minor7), C(.five, .dominant7)],
+                         reading: "イチロクニーゴー"),
         ChordProgression(id: "threeSixTwoFive", name: "サンロクニーゴー(3625)", category: .cityPop,
-                         chords: [C(.three, .minor7), C(.six, .minor7), C(.two, .minor7), C(.five, .dominant7)]),
+                         chords: [C(.three, .minor7), C(.six, .minor7), C(.two, .minor7), C(.five, .dominant7)],
+                         reading: "サンロクニーゴー"),
         ChordProgression(id: "flatSixFlatSeven", name: "♭VI – ♭VII – I(借用和音)", category: .cityPop,
-                         chords: [C(.six, .major7, alteration: -1), C(.seven, .dominant7, alteration: -1), C(.one, .major7)]),
+                         chords: [C(.six, .major7, alteration: -1), C(.seven, .dominant7, alteration: -1), C(.one, .major7)],
+                         reading: "フラットシックス、フラットセブン、ワン"),
 
         // ジャズ
         ChordProgression(id: "twoFiveOne7", name: "ツーファイブワン(セブンス)", category: .jazz,
-                         chords: [C(.two, .minor7), C(.five, .dominant7), C(.one, .major7)]),
+                         chords: [C(.two, .minor7), C(.five, .dominant7), C(.one, .major7)],
+                         reading: "ツーファイブワン、セブンス"),
         ChordProgression(id: "confirmationA", name: "コンファメーション進行(前半)", category: .jazz,
                          chords: [C(.one, .major7), C(.seven, .halfDiminished7), C(.three, .dominant7), C(.six, .minor7),
-                                  C(.two, .dominant7), C(.five, .minor7), C(.one, .dominant7), C(.four, .major7)]),
+                                  C(.two, .dominant7), C(.five, .minor7), C(.one, .dominant7), C(.four, .major7)],
+                         reading: "コンファメーション進行、前半"),
         ChordProgression(id: "confirmationB", name: "コンファメーション進行(後半)", category: .jazz,
                          chords: [C(.four, .major7), C(.four, .minor7), C(.seven, .dominant7, alteration: -1), C(.three, .minor7),
-                                  C(.six, .dominant7), C(.two, .minor7), C(.five, .dominant7), C(.one, .major7)]),
+                                  C(.six, .dominant7), C(.two, .minor7), C(.five, .dominant7), C(.one, .major7)],
+                         reading: "コンファメーション進行、後半"),
     ]
 }
 
