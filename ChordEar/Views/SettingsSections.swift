@@ -315,9 +315,7 @@ struct ProgressionSection: View {
                 Text("答えの読み上げ")
             } footer: {
                 Text(store.settings.progressionAnnounce.example
-                     + (store.settings.progressionAnnounce == .name
-                        ? "。日本語の音声で読み上げます。画面には度数とコード名も表示されます。"
-                        : "。画面には進行名も表示されます。"))
+                     + "\n画面には進行名・度数・コード名がすべて表示されます。")
             }
             ForEach(ProgressionCategory.allCases) { category in
                 Section(category.title) {

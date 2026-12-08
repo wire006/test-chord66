@@ -69,22 +69,25 @@ enum ProgressionSource: String, CaseIterable, Codable, Identifiable {
 
 /// コード進行モードの答えの読み上げ方(定番進行のとき)。
 enum ProgressionAnnounce: String, CaseIterable, Codable, Identifiable {
-    case name     // 進行名を日本語で(例: 「アクシス進行」)
-    case degrees  // 度数を英語で(例: “one, five, six minor, four”)
+    case name            // 進行名を日本語で(例: 「アクシス進行」)
+    case nameAndDegrees  // 進行名(日本語)に続けて度数(英語)
+    case degrees         // 度数を英語で(例: “one, five, six minor, four”)
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .name: return "進行名(日本語)"
-        case .degrees: return "度数(英語)"
+        case .name: return "進行名"
+        case .nameAndDegrees: return "進行名+度数"
+        case .degrees: return "度数"
         }
     }
 
     var example: String {
         switch self {
-        case .name: return "例: 「アクシス進行」"
-        case .degrees: return "例: “one, five, six minor, four”"
+        case .name: return "例: 「アクシス進行」(日本語)"
+        case .nameAndDegrees: return "例: 「アクシス進行」→ “one, five, six minor, four”(日本語→英語)"
+        case .degrees: return "例: “one, five, six minor, four”(英語)"
         }
     }
 }

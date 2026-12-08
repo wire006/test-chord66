@@ -10,6 +10,8 @@ struct Answer {
     let detail: String
     /// 読み上げの言語。進行名を日本語で読むときだけ "ja-JP"。
     var language: String = "en-US"
+    /// spoken に続けて英語で読み上げるテキスト(進行名+度数のときの度数)。不要なら nil。
+    var followUp: String? = nil
 }
 
 struct Question: Identifiable {
@@ -201,15 +203,17 @@ struct QuestionGenerator {
         let voiced = VoiceLeading.voice(steps.map { $0.chord(in: key) })
         let chordNames = steps.map { $0.name(in: key) }.joined(separator: " – ")
         let romans = steps.map(\.symbol).joined(separator: " – ")
+        let degreesSpoken = steps.map(\.spoken).joined(separator: ", ")
         let answer: Answer
-        if let named, settings.progressionAnnounce == .name {
-            // 定番進行は進行名を日本語で読み上げる
+        if let named, settings.progressionAnnounce != .degrees {
+            // 定番進行は進行名を日本語で読み上げる(設定により続けて度数を英語で)
             answer = Answer(spoken: named.spokenName,
                             title: named.name,
                             detail: "\(romans) / キー\(key.name): \(chordNames)",
-                            language: "ja-JP")
+                            language: "ja-JP",
+                            followUp: settings.progressionAnnounce == .nameAndDegrees ? degreesSpoken : nil)
         } else {
-            answer = Answer(spoken: steps.map(\.spoken).joined(separator: ", "),
+            answer = Answer(spoken: degreesSpoken,
                             title: romans,
                             detail: (named.map { "\($0.name) / " } ?? "") + "キー\(key.name): \(chordNames)")
         }

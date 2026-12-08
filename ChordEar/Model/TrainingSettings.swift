@@ -163,7 +163,17 @@ struct TrainingSettings: Codable, Equatable {
             let length = averageProgressionLength
             let play = length * progressionChordDuration
             let target = Double(progressionRepeatCount) * play + Double(max(progressionRepeatCount - 1, 0)) * gapBetweenRepeats
-            let speech = 0.6 * length
+            let degreesSpeech = 0.6 * length
+            let speech: Double
+            if progressionSource == .random {
+                speech = degreesSpeech
+            } else {
+                switch progressionAnnounce {
+                case .name: speech = 1.5
+                case .nameAndDegrees: speech = 1.9 + degreesSpeech
+                case .degrees: speech = degreesSpeech
+                }
+            }
             let replay = progressionAnswerReplay ? 0.5 + length * max(progressionChordDuration, 1.0) : 0
             return Self.tonicChordDuration + Self.contextGap + target + thinkTime + speech + replay + gapAfterAnswer
         }
