@@ -353,7 +353,7 @@ struct Preset: Identifiable {
                             ["threeChords", "axis", "komuro", "fifties"]),
         curatedProgressions("progression2", "Step 2: ポップスの定番すべて", "王道・循環・ツーファイブワン・カノンなど",
                             ChordProgression.ids(in: .pop)),
-        curatedProgressions("progression7", "Step 3: ロック・ブルース", "Creep・アンダルシア・♭VII・12小節ブルース",
+        curatedProgressions("progression7", "Step 3: ロック・ブルース", "ロックンロール・ポップパンク・Creep・Hey Joe・ブルースなど",
                             ChordProgression.ids(in: .rock)),
         curatedProgressions("progression3", "Step 4: シティポップ・渋谷系", "丸サ・1625・パッシングディミニッシュなど",
                             ChordProgression.ids(in: .cityPop)),
