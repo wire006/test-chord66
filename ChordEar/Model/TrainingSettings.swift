@@ -351,15 +351,17 @@ struct Preset: Identifiable {
 
         curatedProgressions("progression1", "Step 1: ポップスの定番", "スリーコード・アクシス・小室・50年代",
                             ["threeChords", "axis", "komuro", "fifties"]),
-        curatedProgressions("progression2", "Step 2: ポップスの定番すべて", "王道・循環・ツーファイブワン・カノンを追加",
+        curatedProgressions("progression2", "Step 2: ポップスの定番すべて", "王道・循環・ツーファイブワン・カノンなど",
                             ChordProgression.ids(in: .pop)),
-        curatedProgressions("progression3", "Step 3: シティポップ・渋谷系", "丸サ・1625・サブドミナントマイナーなど",
+        curatedProgressions("progression7", "Step 3: ロック・ブルース", "Creep・アンダルシア・♭VII・12小節ブルース",
+                            ChordProgression.ids(in: .rock)),
+        curatedProgressions("progression3", "Step 4: シティポップ・渋谷系", "丸サ・1625・パッシングディミニッシュなど",
                             ChordProgression.ids(in: .cityPop)),
-        curatedProgressions("progression4", "Step 4: ジャズ", "ツーファイブワン・コンファメーション進行",
+        curatedProgressions("progression4", "Step 5: ジャズ", "ツーファイブ・裏コード・枯葉・リズムチェンジ・コンファメーション",
                             ChordProgression.ids(in: .jazz)),
-        randomProgressions("progression5", "Step 5: ランダム(I・IV・V・VIm)", "4和音の進行をランダムに作る",
+        randomProgressions("progression5", "Step 6: ランダム(I・IV・V・VIm)", "4和音の進行をランダムに作る",
                            [.one, .four, .five, .six], sevenths: false),
-        randomProgressions("progression6", "Step 6: ランダム(7つの四和音)", "総仕上げ",
+        randomProgressions("progression6", "Step 7: ランダム(7つの四和音)", "総仕上げ",
                            Set(ScaleDegree.allCases), sevenths: true),
     ]
 }
